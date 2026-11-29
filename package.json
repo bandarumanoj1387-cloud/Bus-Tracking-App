@@ -1,0 +1,22 @@
+{
+  "name": "bus-route-traffic-map",
+  "version": "1.0.0",
+  "description": "Live bus route map with vehicle tracking, traffic congestion coloring, and schedule late cause analysis.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js",
+    "test": "node test.js"
+  },
+  "keywords": [
+    "transit",
+    "gtfs",
+    "gtfs-rt",
+    "leaflet",
+    "traffic",
+    "bus-tracking",
+    "maps"
+  ],
+  "author": "",
+  "license": "MIT"
+}

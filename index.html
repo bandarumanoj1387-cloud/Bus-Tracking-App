@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MetroPulse Hyderabad — Real-Time TSRTC Bus Tracking &amp; Traffic Map</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""/>
+  
+  <!-- Google Fonts for modern typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-container">
+    
+    <!-- Top Navigation Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">MetroPulse Hyderabad</h1>
+          <span class="brand-subtitle">Hyderabad City TSRTC &amp; Live Traffic Tracker</span>
+        </div>
+      </div>
+
+      <!-- Quick Route Selector in Header (Synchronized with Sidebar) -->
+      <div class="header-route-selector">
+        <label for="headerRouteSelect" class="sr-only">Select Route</label>
+        <span class="route-select-prefix">Route:</span>
+        <select id="headerRouteSelect" class="route-dropdown">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+
+      <!-- Header Controls & Telemetry Status -->
+      <div class="header-actions">
+        <div class="tomtom-badge" id="tomtomBadge" title="TomTom Live Road Traffic &amp; Incidents Active">
+          <span class="tomtom-dot"></span>
+          <span>TomTom Live Traffic</span>
+        </div>
+
+        <div class="telemetry-pill" id="telemetryPill" title="Live status and auto-update countdown">
+          <span class="pulse-indicator"></span>
+          <span id="telemetryStatusText">Live Feed</span>
+          <span class="telemetry-timer" id="telemetryTimer">4s</span>
+        </div>
+
+        <button id="toggleSimBtn" class="btn-icon" title="Pause or Resume Live Telemetry Updates" aria-label="Toggle live simulation">
+          <span id="toggleSimIcon">⏸️</span>
+        </button>
+
+        <button id="refreshBtn" class="btn-icon" title="Refresh Live Data Now" aria-label="Refresh immediately">
+          🔄
+        </button>
+
+        <button id="openSettingsBtn" class="btn-secondary btn-sm" title="Data Source & Live API Settings">
+          <span>⚙️ Data Source</span>
+        </button>
+
+        <!-- Mobile Drawer Toggle -->
+        <button id="mobileMenuBtn" class="btn-mobile-toggle" aria-label="Toggle route panel">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Split into Sidebar & Map -->
+    <div class="main-layout">
+      
+      <!-- Collapsible Sidebar Panel -->
+      <aside class="sidebar" id="sidebar">
+        
+        <!-- Search & Route Switcher -->
+        <section class="sidebar-section route-picker-card">
+          <label class="section-label" for="routeSearchInput">Search Place, Stop, Route, or Bus #</label>
+          <div class="search-input-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="routeSearchInput" class="search-input" placeholder="Search place (Ameerpet, Charminar...), route, bus #..." autocomplete="off" />
+            <button id="clearSearchBtn" class="clear-search-btn hidden" type="button" aria-label="Clear search">✕</button>
+
+            <!-- Live Autocomplete Dropdown for Places, Stops, Routes, and Live Buses -->
+            <div class="search-dropdown hidden" id="searchDropdown" role="listbox"></div>
+          </div>
+
+          <!-- Zone Categorization Filter -->
+          <div class="zone-filter-bar" id="zoneFilterBar">
+            <button class="zone-chip active" data-zone="all" type="button">All Zones (20)</button>
+            <button class="zone-chip" data-zone="west" type="button">IT Corridor / West</button>
+            <button class="zone-chip" data-zone="central" type="button">Central</button>
+            <button class="zone-chip" data-zone="north" type="button">North &amp; ECIL</button>
+            <button class="zone-chip" data-zone="south" type="button">South &amp; Old City</button>
+            <button class="zone-chip" data-zone="east" type="button">East &amp; LB Nagar</button>
+            <button class="zone-chip" data-zone="airport" type="button">Airport Express</button>
+          </div>
+
+          <div class="route-badges-list" id="routeBadgesList">
+            <!-- Rendered dynamically -->
+          </div>
+        </section>
+
+        <!-- Active Route Overview Card -->
+        <section class="sidebar-section route-hero-card" id="routeHeroCard">
+          <div class="route-hero-header">
+            <div class="route-badge-large" id="heroRouteBadge">222L</div>
+            <div class="route-hero-titles">
+              <h2 class="route-hero-name" id="heroRouteName">Secunderabad ⇄ Hitec City ⇄ Gachibowli DLF</h2>
+              <p class="route-hero-desc" id="heroRouteDesc">Loading route overview...</p>
+            </div>
+          </div>
+
+          <div class="route-stats-grid">
+            <div class="stat-box">
+              <span class="stat-number" id="heroActiveBuses">0</span>
+              <span class="stat-caption">Active Buses</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-number" id="heroStopsCount">0</span>
+              <span class="stat-caption">Total Stops</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-number" id="heroDelayCount">0</span>
+              <span class="stat-caption">Disruptions</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-number" id="heroFrequency">8m</span>
+              <span class="stat-caption">Frequency</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Navigation Tabs for Active Route -->
+        <div class="sidebar-tabs">
+          <button class="tab-btn active" data-tab="busesTab" id="tabBtnBuses">
+            <span>Active Buses</span>
+            <span class="tab-badge" id="busesTabCount">0</span>
+          </button>
+          <button class="tab-btn" data-tab="trafficTab" id="tabBtnTraffic">
+            <span>Traffic & Incidents</span>
+            <span class="tab-badge badge-warning" id="trafficTabCount">0</span>
+          </button>
+          <button class="tab-btn" data-tab="stopsTab" id="tabBtnStops">
+            <span>Stops</span>
+            <span class="tab-badge" id="stopsTabCount">0</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Live Buses Roster & Late Status with Delay Cause -->
+        <section class="tab-content active" id="busesTab">
+          <div class="tab-section-header">
+            <span class="tab-section-title">Operating Vehicles</span>
+            <span class="tab-section-hint">Updates live every 4s</span>
+          </div>
+          
+          <div class="buses-list" id="busesList">
+            <!-- Dynamic bus cards with late status and traffic causes -->
+          </div>
+
+          <!-- Empty state for routes with 0 active buses -->
+          <div class="empty-state-card hidden" id="busesEmptyState">
+            <div class="empty-state-icon">🌙</div>
+            <h3 class="empty-state-title">No Buses Currently Operating</h3>
+            <p class="empty-state-desc" id="busesEmptyDesc">
+              There are no active transit vehicles running on this route at this hour.
+            </p>
+            <div class="empty-state-suggestion">
+              Scheduled operating hours: <strong id="busesEmptyHours">01:00 AM – 05:00 AM</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Traffic Segments, Congestion Levels, and Incident Causes -->
+        <section class="tab-content" id="trafficTab">
+          <div class="tab-section-header">
+            <span class="tab-section-title">Corridor Congestion & Disruptions</span>
+            <span class="tab-section-hint">Segment flow & root causes</span>
+          </div>
+
+          <!-- Incidents Feed -->
+          <div class="incidents-feed" id="incidentsFeed">
+            <!-- Active incident cards -->
+          </div>
+
+          <!-- Segments Breakdown -->
+          <div class="segments-list" id="segmentsList">
+            <!-- Segments colored by congestion level -->
+          </div>
+
+          <!-- Empty state for routes with no traffic incidents -->
+          <div class="empty-state-card hidden" id="trafficEmptyState">
+            <div class="empty-state-icon">🟢</div>
+            <h3 class="empty-state-title">All Segments Free-Flowing</h3>
+            <p class="empty-state-desc">
+              No roadworks, collisions, or congestion detected along this route. Buses are running at full speed.
+            </p>
+          </div>
+        </section>
+
+        <!-- Tab 3: Stops List & Timetable ETAs -->
+        <section class="tab-content" id="stopsTab">
+          <div class="tab-section-header">
+            <span class="tab-section-title">Route Stops & Sequence</span>
+          </div>
+          <div class="stops-timeline" id="stopsTimeline">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+      </aside>
+
+      <!-- Main Map View Area -->
+      <main class="map-wrapper">
+        <div id="map" class="map-container" role="region" aria-label="Bus route and live traffic map"></div>
+
+        <!-- Floating Map Legend -->
+        <div class="map-legend">
+          <div class="legend-header">
+            <span class="legend-title">Route Traffic Conditions</span>
+            <button class="legend-toggle" id="legendToggleBtn" title="Collapse legend" aria-label="Toggle legend">▼</button>
+          </div>
+          <div class="legend-items" id="legendItems">
+            <div class="legend-row">
+              <span class="legend-color-bar free-flowing"></span>
+              <span class="legend-label">Free-Flowing (&gt;25 mph)</span>
+            </div>
+            <div class="legend-row">
+              <span class="legend-color-bar slow"></span>
+              <span class="legend-label">Slow (15–25 mph)</span>
+            </div>
+            <div class="legend-row">
+              <span class="legend-color-bar heavy"></span>
+              <span class="legend-label">Heavy Congestion (5–15 mph)</span>
+            </div>
+            <div class="legend-row">
+              <span class="legend-color-bar blocked"></span>
+              <span class="legend-label">Gridlock / Roadwork (&lt;5 mph)</span>
+            </div>
+            <div class="legend-divider"></div>
+            <div class="legend-row">
+              <span class="legend-icon-badge">💥 / 🚧</span>
+              <span class="legend-label">Reported Road Incident</span>
+            </div>
+            <div class="legend-row">
+              <span class="legend-icon-badge bus-indicator">🚌</span>
+              <span class="legend-label">Live Bus (Pulsing halo = Late)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map Floating Quick Actions -->
+        <div class="map-floating-controls">
+          <button id="fitRouteBtn" class="map-control-btn" title="Fit Entire Route in View" aria-label="Fit Route">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+            </svg>
+            <span>Fit Route</span>
+          </button>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- Live Data & Settings Modal -->
+    <div class="modal-backdrop hidden" id="settingsModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">Live Data Source & Telemetry Configuration</h3>
+          <button class="modal-close-btn" id="closeSettingsBtn" aria-label="Close modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-intro">
+            This application is built with a strictly separated data layer. It supports both high-fidelity simulated telemetry and real-world transit &amp; traffic feeds.
+          </p>
+
+          <div class="config-group">
+            <label class="config-label" for="tomtomApiKeyInput">TomTom Live Traffic API Key</label>
+            <div class="tomtom-status-card">
+              <div class="status-indicator-row">
+                <span class="status-check-icon">✓</span>
+                <strong>TomTom Live Traffic API: Active &amp; Connected</strong>
+              </div>
+              <div class="api-key-input-row">
+                <input type="text" id="tomtomApiKeyInput" class="form-input" value="s2EkwBymGot24aWrDDCufXPvD338Nl1B" placeholder="Enter TomTom API Key" />
+                <button id="testApiKeyBtn" type="button" class="btn-secondary btn-sm">Test API</button>
+              </div>
+              <div id="apiKeyStatusMsg" class="api-key-status-msg">
+                <span class="status-check-icon">✓</span>
+                <span>Default API Key Active (TomTom Flow &amp; Incidents Connected)</span>
+              </div>
+              <p class="status-note" style="margin-top: 8px;">
+                Live road speeds, congestion flow delays, and real traffic incidents across Hyderabad corridors are actively queried using this key.
+              </p>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <label class="config-label">Active Transit Data Provider</label>
+            <div class="radio-card selected">
+              <input type="radio" id="providerSimulated" name="providerRadio" checked />
+              <label for="providerSimulated" class="radio-card-label">
+                <strong>Simulated Real-Time Engine (Active)</strong>
+                <span>Calculates realistic bus movement along road geometries, dynamically slows vehicles in congested segments, accumulates delay minutes, and correlates traffic causes.</span>
+              </label>
+            </div>
+            <div class="radio-card">
+              <input type="radio" id="providerGtfs" name="providerRadio" />
+              <label for="providerGtfs" class="radio-card-label">
+                <strong>Live GTFS-RT (Transitland / City Feed)</strong>
+                <span>Connects to real agency GTFS-Realtime feeds (VehiclePositions &amp; TripUpdates) when an external agency endpoint is configured.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <label class="config-label" for="intervalSelect">Telemetry Update Frequency</label>
+            <select id="intervalSelect" class="form-select">
+              <option value="2000">Fast (Every 2 seconds)</option>
+              <option value="4000" selected>Standard (Every 4 seconds)</option>
+              <option value="8000">Eco / Battery Saver (Every 8 seconds)</option>
+            </select>
+          </div>
+
+          <div class="config-code-box">
+            <div class="code-box-header">Developer Quick Swap: Connecting a Live Feed</div>
+            <pre><code>// In js/app.js:
+import { GtfsRealtimeAdapter } from './liveApiAdapter.js';
+
+const liveAdapter = new GtfsRealtimeAdapter({
+  gtfsVehiclePositionsUrl: 'https://api.yourtransit.gov/gtfs-rt/vehicles',
+  tomtomApiKey: 'YOUR_TOMTOM_KEY'
+});
+
+transitService.setLiveAdapter(liveAdapter);</code></pre>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="saveSettingsBtn" class="btn-primary">Apply Settings</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+  
+  <!-- Main Application Entry Point (Works with both http:// and direct file://) -->
+  <script src="js/bundle.js"></script>
+</body>
+</html>
